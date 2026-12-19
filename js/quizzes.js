@@ -482,4 +482,11 @@ SE.quizzes = {
     ['Which actions should need human approval?', ['High-impact or disruptive ones', 'All lookups', 'None at all'], 0, 'Automation is great for low-risk steps; people decide the big ones.'],
     ['Why test playbooks regularly?', ['A changed API or permission can silently break them', 'To use more storage', 'It is not needed'], 0, 'A broken playbook can fail quietly when you need it.'],
   ],
+
+  /* ---- Cryptography: signing ---- */
+  'permit-spender': [
+    ['In an ERC-2612 permit, which field says who may spend the tokens?', ['`verifyingContract`', '`owner`', '`spender`'], 2, '`verifyingContract` is the token contract and `owner` is the account giving permission.'],
+    ['A permit decodes cleanly, but your only evidence for the spender is the page asking you to sign. What is the best move?', ['Sign, because it decoded without errors', 'Pause and check the address through a separate source', 'Sign, but only if the token is well known'], 1, 'Decoding tells you what the message says, not whether that is who you meant.'],
+    ['Why compare the whole address?', ['Lookalikes can share the same first and last characters', 'The middle holds the amount', 'Wallets only store the middle'], 0, 'Attackers generate addresses that match the parts most apps display.'],
+  ],
 };

@@ -166,4 +166,8 @@ SE.glossary = [
   ['Cardholder data environment (CDE)', 'The people, processes and systems that store, process or transmit card data, and everything connected to them.', ['pci-dss']],
   ['Third-party risk management', 'Assessing and managing the security risks of vendors and suppliers that handle your data or systems.', ['vendor-risk']],
   ['Data processing agreement (DPA)', 'A contract that sets out how a vendor may process personal data on your behalf, as required by GDPR.', ['vendor-risk', 'gdpr-breach']],
+  ['Permit (ERC-2612)', 'A signed message that lets another address spend a set amount of your tokens until a deadline, without you sending a transaction.', ['permit-spender']],
+  ['EIP-712', 'A format for signing structured data on Ethereum-style networks, so a wallet can show named fields instead of an unreadable string.', ['permit-spender']],
+  ['Spender', 'The address allowed to take tokens from an account, up to an approved amount. Not the same as the token contract\'s address.', ['permit-spender']],
+  ['Address poisoning', 'Tricking someone into using a lookalike blockchain address that shares the first and last characters of a real one.', ['permit-spender']],
 ].map(([term, def, see]) => ({ term, def, see, id: term.toLowerCase().replace(/\(.*?\)/g, '').trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }));

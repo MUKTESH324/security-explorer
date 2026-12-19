@@ -23,7 +23,7 @@
   const minutes = (m) => Math.max(2, Math.round(m.steps.length * 0.8));
   const pathMods = (p) => p.modules.map((id) => byId[id]).filter(Boolean);
 
-  const st = { mod: null, step: -1, shown: 0, playing: false, speed: 1, view: 'network', token: 0, tab: 'all', level: 'all', quiz: null };
+  const st = { mod: null, step: -1, shown: 0, playing: false, speed: 1, view: 'network', token: 0, tab: 'all', level: 'all', quiz: null, asks: {} };
 
   /* ---------- progress (stored only in this browser) ---------- */
   const PROG_KEY = 'se-progress';
@@ -703,7 +703,7 @@
     document.body.dataset.view = 'explorer';
     setNav('modules');
     if (st.mod !== m) {
-      stop(); st.mod = prepare(m); st.step = -1; st.shown = 0; st.quiz = null;
+      stop(); st.mod = prepare(m); st.step = -1; st.shown = 0; st.quiz = null; st.asks = {};
       document.title = `${m.name} · ${SITE}`;
       renderCrumbs(); renderDiagram(); renderLegend(); renderRows();
       window.scrollTo(0, 0);
@@ -746,6 +746,21 @@
     const cur = $('#stepper .cur');
     if (cur) { const ol = $('#stepper'); ol.scrollLeft = cur.offsetLeft - ol.clientWidth / 2 + cur.clientWidth / 2; }
   }
+  // Mock documents shown inside a step. Addresses are split into groups of four so they can be compared in full.
+  const docValue = (v) => esc(v).replace(/\b0x([0-9a-f]{40})\b/gi, (x, hex) => `<span class="addr"><i>0x</i>${hex.match(/.{4}/g).map((g) => `<i>${g}</i>`).join('')}</span>`);
+  const docHTML = (d) => `<section class="doc${d.good ? ' good' : ''}"><h2>${esc(d.title)}${d.note ? `<small>${esc(d.note)}</small>` : ''}</h2>
+    <dl>${d.rows.map(([k, v, c]) => `<div class="${c || ''}"><dt>${esc(k)}</dt><dd>${docValue(v)}</dd></div>`).join('')}</dl></section>`;
+  // A question inside a step. Each option carries its own feedback; wrong answers can be retried.
+  function askHTML(a, picked) {
+    const ok = picked === a.ans;
+    return `<section class="ask"><h2 class="quiz-q">${fmt(a.q)}</h2>
+      <div class="quiz-opts" role="group" aria-label="Answers">${a.opts.map(([o], i) => {
+        const cls = picked == null ? '' : i === picked ? (ok ? ' right' : ' wrong') : ' dim';
+        return `<button class="quiz-opt${cls}" data-ask="${i}" type="button"${picked != null ? ' disabled' : ''}>${fmt(o)}</button>`;
+      }).join('')}</div>
+      ${picked != null ? `<div class="box${ok ? '' : ' warn'}" id="askNote" tabindex="-1"><h2>${ok ? 'Correct' : 'Not quite'}</h2><p>${fmt(a.opts[picked][1])}</p></div>
+        ${ok ? '' : '<button class="btn block" data-act="ask-retry" type="button">Try again</button>'}` : ''}</section>`;
+  }
   function renderDetails() {
     const m = st.mod, d = domainOf(m.domain), el = $('#details');
     if (st.quiz && st.step === m.steps.length - 1 && SE.quizzes?.[m.id]) return renderQuiz();
@@ -767,12 +782,14 @@
     const next = MODS[MODS.indexOf(m) + 1];
     const quiz = SE.quizzes?.[m.id], best = progress[m.id]?.quiz;
     el.innerHTML = `
-      <div class="d-head"><p class="eyebrow">Step ${st.step + 1} of ${m.steps.length}</p><button class="link-btn" data-act="overview" type="button">Overview</button></div>
+      <div class="d-head"><p class="eyebrow">Step ${st.step + 1} of ${m.steps.length}${s.ask ? ' · Question' : ''}</p><button class="link-btn" data-act="overview" type="button">Overview</button></div>
       <h1 class="d-title">${esc(s.title)}</h1>
       <p class="subt">${esc(s.sub || '')}</p>
       <p>${fmt(s.text)}</p>
+      ${(s.docs || []).map(docHTML).join('')}
+      ${s.ask ? askHTML(s.ask, st.asks[st.step]) : ''}
       ${s.fields?.length ? `<table class="kv">${s.fields.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${fmt(v)}</td></tr>`).join('')}</table>` : ''}
-      ${s.defend ? `<div class="box"><h2>Defender's note</h2><p>${fmt(s.defend)}</p></div>` : ''}
+      ${s.defend && (!s.ask || st.asks[st.step] === s.ask.ans) ? `<div class="box"><h2>Defender's note</h2><p>${fmt(s.defend)}</p></div>` : ''}
       ${last ? `${quiz ? `<button class="btn primary block" data-act="quiz" type="button">${best != null ? `Retake the quiz · best ${best}/${quiz.length}` : `Check your understanding · ${quiz.length} questions`}</button>` : ''}
         <div class="d-actions"><button class="btn" data-act="overview" type="button">Review the defenses</button>${next ? `<a class="btn${quiz ? '' : ' primary'}" href="/m/${next.id}">Next: ${esc(next.name)}</a>` : ''}</div>${feedbackLink(m)}` : ''}`;
   }
@@ -860,7 +877,7 @@
 
   function refresh() {
     if (st.mod && st.step === st.mod.steps.length - 1) markDone(st.mod.id);
-    renderStepper(); renderDetails(); highlight(); updatePlay(); syncHash();
+    renderStepper(); renderDetails(); $('#details').scrollTop = 0; highlight(); updatePlay(); syncHash();
     if ($('#drawer').classList.contains('open')) renderDrawer();
   }
   function setView(v) {
@@ -916,6 +933,8 @@
       if (tok !== st.token) return;
     }
     if (!st.playing) return;
+    // Auto-play waits at an unanswered question; Play carries on from the next step.
+    if (m.steps[i].ask && st.asks[i] == null) { st.playing = false; return updatePlay(); }
     await sleep(1600 / st.speed);
     if (tok !== st.token || !st.playing) return;
     if (i + 1 < m.steps.length) runStep(i + 1);
@@ -976,6 +995,11 @@
       }
       return renderDetails();
     }
+    if (t.dataset.ask !== undefined && st.mod) {
+      st.asks[st.step] = +t.dataset.ask; renderDetails();
+      return $('#askNote')?.focus();
+    }
+    if (t.dataset.act === 'ask-retry') { delete st.asks[st.step]; renderDetails(); return $('#details [data-ask]')?.focus(); }
     if (t.dataset.act === 'quiz') { stop(); st.quiz = { i: 0, picked: null, score: 0 }; return renderDetails(); }
     if (t.dataset.act === 'quiz-next') { st.quiz.i++; st.quiz.picked = null; return renderDetails(); }
     if (t.dataset.act === 'quiz-exit') { st.quiz = null; return renderDetails(); }

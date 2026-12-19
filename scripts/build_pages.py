@@ -82,7 +82,10 @@ for f in sorted((root / 'js' / 'modules').glob('*.js')):
             t = re.match(JS_STR, chunk)
             sub = re.search(r'\bsub: ' + JS_STR, chunk.split('text:')[0])
             txt = re.search(r'\btext: ' + JS_STR, chunk)
-            step_list.append({'title': js_string(t.group(1)) if t else '',
+            ask = re.search(r'\bask: \{\s*q: ' + JS_STR + r',\s*ans: (\d+),\s*opts: \[(.*?)\n\s{8}\],', chunk, flags=re.S)
+            opts = re.findall(r'\[' + JS_STR + r', ' + JS_STR + r'\]', ask.group(3)) if ask else []
+            step_list.append({'ask': (js_string(ask.group(1)), *map(js_string, opts[int(ask.group(2))])) if ask else None,
+                              'title': js_string(t.group(1)) if t else '',
                               'sub': js_string(sub.group(1)) if sub else '',
                               'text': js_string(txt.group(1)) if txt else ''})
         dm = re.search(r'\bdefenses: \[(.*?)\n\s{2}\],', block, flags=re.S)
@@ -133,7 +136,8 @@ def body_module(m):
     out.append('<h2>Step by step</h2><ol>')
     for i, st in enumerate(m['step_list'], 1):
         sub = f' <small>{E(st["sub"])}</small>' if st['sub'] else ''
-        out.append(f'<li><h3><a href="/m/{m["id"]}/{i}/">{E(st["title"])}</a>{sub}</h3><p>{rich(st["text"])}</p></li>')
+        out.append(f'<li><h3><a href="/m/{m["id"]}/{i}/">{E(st["title"])}</a>{sub}</h3><p>{rich(st["text"])}</p>'
+                   + (f'<p><strong>{rich(st["ask"][0])}</strong> {rich(st["ask"][1])}. {rich(st["ask"][2])}</p>' if st['ask'] else '') + '</li>')
     out.append('</ol>')
     if m['defenses']:
         out.append(f'<h2>{KIND_DEF.get(m["kind"], "How to defend")}</h2><ul>' + ''.join(f'<li>{rich(x)}</li>' for x in m['defenses']) + '</ul>')

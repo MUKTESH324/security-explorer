@@ -282,3 +282,173 @@ SE.register({
     },
   ],
 });
+
+SE.register({
+  id: 'permit-spender', domain: 'crypto', kind: 'defense', level: 'Beginner', severity: 'Exercise',
+  name: 'Which Address Am I Authorising?', full: 'Reading a token permit before you approve it',
+  tags: ['erc-2612', 'permit', 'eip-712', 'spender', 'allowance', 'token', 'wallet', 'signature', 'phishing', 'address poisoning', 'ethereum', 'web3'],
+  summary: 'A token permit is a signed message that lets someone else spend your tokens. Wallets can decode it perfectly and still leave you without the evidence you need to approve it. In this paper exercise you decide, round by round, whether you know enough. Everything is made up: there is no wallet, no signature and no money.',
+  facts: [['Message type', 'ERC-2612 Permit'], ['Signing format', 'EIP-712 typed data'], ['Message fields', 'owner, spender, value, nonce, deadline'], ['Effect if signed', 'Sets an allowance; moves nothing by itself'], ['Who can submit it', 'Anyone holding the signed message'], ['You need', 'Pen and paper at most']],
+  defenses: [
+    'Ask what each address in the message is for before you compare it with anything',
+    'Get the address you expect from a source separate from the page asking you to sign',
+    'Compare the whole address, not just the first and last characters',
+    'Check the token, network, amount and deadline as well',
+    'If a piece of evidence is missing, pause and verify; nothing is lost by waiting',
+  ],
+  nodes: [
+    { id: 'card', type: 'doc', label: 'Independent Source', sub: 'not the web page', x: 130, y: 110, good: true },
+    { id: 'you', type: 'user', label: 'You', sub: 'the decision maker', x: 130, y: 385 },
+    { id: 'page', type: 'browser', label: 'Requesting Page', sub: 'asks you to sign', x: 460, y: 385 },
+    { id: 'token', type: 'container', label: 'Test Token Contract', sub: 'keeps allowances', x: 460, y: 110 },
+    { id: 'svc', type: 'server', label: 'Service', sub: 'wants an allowance', x: 780, y: 245 },
+  ],
+  steps: [
+    {
+      title: 'Your task', sub: 'What you actually want to allow',
+      text: 'You want Service A to be able to spend up to 10 units of a test token, for the next hour only. This task sheet came to you separately from any web page, so you can rely on it. Keep it in mind: every later check is against what you meant to do.',
+      docs: [
+        { title: 'Task sheet', note: 'Trusted, received separately', rows: [
+          ['Allow', 'Service A'], ['Amount', 'Up to 10 TEST'], ['Until', '09:00 UTC (it is 08:00 now)'],
+          ['Your test account', '0x0e2a94d7c15b83f6a04d7e928bc53f1064ad79c8'],
+        ] },
+      ],
+      packets: [
+        ['card', 'you', 'Paper', 'Task sheet: allow Service A up to 10 TEST for one hour', 0, 'def'],
+      ],
+    },
+    {
+      title: 'A request arrives', sub: 'One address is highlighted',
+      text: 'A page shows you this permit and says it is for Service A. The message has been decoded into named fields. One address is highlighted, and one field is covered for now.',
+      docs: [
+        { title: 'Permit request', note: 'Mock ERC-2612 message', rows: [
+          ['Token and network', 'Test Token on chainId 31337 (local test network)'],
+          ['verifyingContract', '0x7e5770c3d9184be62fa05b7c81e34d96f02a5be1', 'hl'],
+          ['owner', '0x0e2a94d7c15b83f6a04d7e928bc53f1064ad79c8'],
+          ['spender', 'Covered until the next step', 'hide'],
+          ['value', '10000000000000000000'], ['nonce', '0'], ['deadline', '1800003600'],
+        ] },
+      ],
+      ask: {
+        q: 'Does the highlighted address tell you which service will receive the allowance?',
+        ans: 1,
+        opts: [
+          ['Yes, that is Service A', 'It is easy to read it that way, because it is the most prominent address. But `verifyingContract` is the token\'s own contract: the one that checks the signature and records the allowance.'],
+          ['No, it identifies the token contract', 'Right. `verifyingContract` says which token the permit applies to. Who may spend is a different field.'],
+          ['Yes, as long as the token name is correct', 'A correct token name only tells you about the token. It says nothing about who gets to spend it.'],
+        ],
+      },
+      defend: 'A real, well-known token contract in this field proves nothing about the spender. Dishonest requests usually name genuine tokens, because those are what they want to take.',
+      packets: [
+        ['page', 'you', 'EIP-712', 'Permit request, described by the page as "for Service A"', 0, 'ctl'],
+      ],
+    },
+    {
+      title: 'Round 1: with a card', sub: 'The spender is revealed',
+      text: 'The `spender` field is uncovered. You also have a contact card for Service A that you were given separately. Compare the two, then check the other fields against your task sheet. This token uses 18 decimal places, so 10 units is written as a 10 followed by 18 zeros. The deadline is a Unix timestamp for 09:00 UTC today.',
+      docs: [
+        { title: 'Permit request', note: 'Mock ERC-2612 message', rows: [
+          ['verifyingContract', '0x7e5770c3d9184be62fa05b7c81e34d96f02a5be1'],
+          ['spender', '0xa11ce0f3c29b47d85e6a90b1f7d2384c6e5b10a7', 'hl'],
+          ['value', '10000000000000000000 (10 TEST)'], ['deadline', '1800003600 (09:00 UTC)'],
+        ] },
+        { title: 'Service A contact card', note: 'Trusted, received separately', good: true, rows: [
+          ['Service A spends from', '0xa11ce0f3c29b47d85e6a90b1f7d2384c6e5b10a7'],
+          ['Test Token contract', '0x7e5770c3d9184be62fa05b7c81e34d96f02a5be1'],
+          ['Token decimals', '18'],
+        ] },
+      ],
+      ask: {
+        q: 'On the evidence in front of you, what should you do?',
+        ans: 0,
+        opts: [
+          ['Approve: the spender matches the card, and the rest fits the task', 'Right. The whole spender address matches a source that did not come from the page, and the token, amount and deadline are what you intended.'],
+          ['Reject: the two addresses in the message are different', 'They are supposed to be different. One is the token contract and the other is the spender. Compare each one with its own line on the card.'],
+          ['Pause: a permit can never be checked', 'Pausing is always safe, but here you do have what you need. Every field can be compared with a source you trust.'],
+        ],
+      },
+      defend: 'The card is what made this decision possible. Without it, you would be reading the same correct message with nothing to compare it to.',
+      packets: [
+        ['page', 'you', 'EIP-712', 'Spender field revealed', 0, 'ctl', `{
+  "primaryType": "Permit",
+  "domain": {
+    "name": "Test Token",
+    "version": "1",
+    "chainId": 31337,
+    "verifyingContract": "0x7e5770c3d9184be62fa05b7c81e34d96f02a5be1"
+  },
+  "message": {
+    "owner":    "0x0e2a94d7c15b83f6a04d7e928bc53f1064ad79c8",
+    "spender":  "0xa11ce0f3c29b47d85e6a90b1f7d2384c6e5b10a7",
+    "value":    "10000000000000000000",
+    "nonce":    "0",
+    "deadline": "1800003600"
+  }
+}`],
+        ['card', 'you', 'Paper', 'Contact card for Service A', 0, 'def'],
+      ],
+    },
+    {
+      title: 'Round 2: no card', sub: 'A new request, less evidence',
+      text: 'Now you want to allow Service B the same thing: up to 10 TEST for the next hour. The page says the request is from Service B, and the message decodes just as cleanly as before. This time nobody has given you a contact card.',
+      docs: [
+        { title: 'Permit request', note: 'Labelled "Service B" by the page', rows: [
+          ['verifyingContract', '0x7e5770c3d9184be62fa05b7c81e34d96f02a5be1'],
+          ['spender', '0xb0bb1e8c3d95fa27604b1ec8d3795af0462b36e4', 'hl'],
+          ['value', '10000000000000000000 (10 TEST)'], ['deadline', '1800003600 (09:00 UTC)'],
+        ] },
+        { title: 'Service B contact card', note: 'Not available', rows: [['Service B spends from', 'No independent source yet', 'hide']] },
+      ],
+      ask: {
+        q: 'What should you do now?',
+        ans: 2,
+        opts: [
+          ['Approve: the page says it is Service B', 'The page is the one asking for your approval, so it cannot also be the proof. Anyone can write "Service B" on a page.'],
+          ['Approve: the token, amount and deadline are all correct', 'They are, but none of them tells you who the spender is. The one thing you cannot confirm is the thing that matters most.'],
+          ['Pause and verify the spender another way', 'Right. Nothing here proves the request is bad, and nothing proves it is good. Asking for the missing evidence is a complete answer, not a failure to decide.'],
+          ['Reject it for good: it must be a scam', 'Refusing is safe, but you cannot tell that yet either. It may be a genuine request. Find out the real address first, then decide.'],
+        ],
+      },
+      defend: 'Decoding answers "what does this message say?". It cannot answer "is that who I meant?". The second question always needs a source outside the message.',
+      packets: [
+        ['page', 'you', 'EIP-712', 'New permit request, described by the page as "for Service B"', 0, 'ctl'],
+      ],
+    },
+    {
+      title: 'The card arrives', sub: 'Was the pause worth it?',
+      text: 'You contacted Service B using details you already had, not a link from the page, and they sent you their card. Compare it with the spender in the request. Take your time and read the whole address.',
+      docs: [
+        { title: 'Permit request', note: 'The same request you paused on', rows: [['spender', '0xb0bb1e8c3d95fa27604b1ec8d3795af0462b36e4', 'hl']] },
+        { title: 'Service B contact card', note: 'Trusted, received separately', good: true, rows: [['Service B spends from', '0xb0bb1e52f7046cd8193ea5d70b62c94f8a1d36e4']] },
+      ],
+      ask: {
+        q: 'Do the two addresses match?',
+        ans: 1,
+        opts: [
+          ['Yes, they start and end the same way', 'They do, and that is the trap. Both start with `0xb0bb1e` and end with `36e4`, but the middle is different, so they are two unrelated addresses.'],
+          ['No, so this request should be rejected', 'Right. Only the start and end match. The middle is different, so this permit would have let someone other than Service B spend your tokens.'],
+        ],
+      },
+      defend: 'Attackers can generate addresses that copy the first and last few characters of a real one. Many apps shorten addresses to exactly those characters, so always compare the full value.',
+      packets: [
+        ['you', 'card', 'Contact', 'Ask Service B for its address, using details you already had', 0, 'req'],
+        ['card', 'you', 'Paper', 'Contact card for Service B', 0, 'def'],
+      ],
+    },
+    {
+      title: 'What a signature would do', sub: 'And what to check every time',
+      text: 'If you had signed the round 1 permit, the page or anyone else holding it could hand it to the token contract before the deadline. The contract would check your signature and record that Service A may spend up to 10 TEST. Service A could then collect the tokens without asking you again. That is why the decision belongs before the signature.',
+      fields: [
+        ['Which token?', '`verifyingContract` and `chainId`'], ['Who can spend?', '`spender`, compared in full'],
+        ['How much?', '`value`, with the token\'s decimals; beware of huge numbers'], ['Until when?', '`deadline`; beware of dates far in the future'],
+        ['Says who?', 'A source separate from the page'],
+      ],
+      defend: 'A message can be decoded correctly and still not give you enough to approve it. When something is missing, "pause and verify" is the right answer.',
+      packets: [
+        ['page', 'token', 'ERC-2612', 'permit(owner, spender, value, deadline, signature)', 0, 'ctl'],
+        ['token', 'token', 'Check', 'Signature, nonce and deadline valid → record allowance for the spender', 0, 'ctl'],
+        ['svc', 'token', 'ERC-20', 'transferFrom(owner, recipient, up to 10 TEST)', 0, 'data'],
+      ],
+    },
+  ],
+});

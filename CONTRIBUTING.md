@@ -36,7 +36,9 @@ SE.register({
       title: 'ClientHello', sub: 'Short subtitle',
       text: 'What happens and why.',
       fields: [['Key', 'Value']],          // optional
-      defend: 'Defender note',             // optional
+      defend: 'Defender note',             // optional; with `ask`, shown after a correct answer
+      docs: [{ title: 'Card', note: 'Optional', good: true, rows: [['Label', 'Value', 'hl']] }],  // optional mock documents; row style 'hl' or 'hide'
+      ask: { q: 'Question?', ans: 0, opts: [['Right answer', 'Feedback'], ['Wrong answer', 'Feedback']] },  // optional; auto-play waits here
       packets: [
         // [from, to, protocol, info, sizeBytes, kind, rawPayload?]
         ['c', 's', 'TLS', 'ClientHello (key_share X25519)', 517, 'ctl'],
